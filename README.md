@@ -51,7 +51,7 @@ Empieza siempre por aquí, para comprobar que el panel y el cableado funcionan.
 ```
 al iniciar:
     iniciar paneles DIN P15 CLK P13
-    añadir panel con CS P16 de 4 módulos de 8x8
+    añadir panel número 1 en el pin CS P16 de 4 módulos de 8x8
     brillo 3
 
 para siempre:
@@ -65,7 +65,7 @@ Si ves HOLA, ya está todo bien. Si sale al revés o espejado, mira el apartado 
 ```
 al iniciar:
     iniciar paneles DIN P15 CLK P13
-    añadir panel con CS P16 de 4 módulos de 8x8
+    añadir panel número 1 en el pin CS P16 de 4 módulos de 8x8
     brillo 3
 
 para siempre:
@@ -77,14 +77,14 @@ El bloque `desplazar texto` mueve el texto una columna cada vez que se ejecuta. 
 
 ### 3. Varios paneles, cada uno con su texto
 
-Los paneles se numeran en el orden en que los añades.
+El número de cada panel lo eliges tú al añadirlo, y ese mismo número se usa en el resto de bloques. El orden en que escribas las líneas `añadir panel` no cambia qué panel es cuál.
 
 ```
 al iniciar:
     iniciar paneles DIN P15 CLK P13
-    añadir panel con CS P16 de 4 módulos de 8x8
-    añadir panel con CS P1 de 4 módulos de 8x8
-    añadir panel con CS P2 de 4 módulos de 8x8
+    añadir panel número 1 en el pin CS P16 de 4 módulos de 8x8
+    añadir panel número 2 en el pin CS P1 de 4 módulos de 8x8
+    añadir panel número 3 en el pin CS P2 de 4 módulos de 8x8
     brillo 3
 
 para siempre:
@@ -99,7 +99,7 @@ para siempre:
 Para un panel de 64x8 (8 módulos en cadena), cambia el número de módulos:
 
 ```
-añadir panel con CS P16 de 8 módulos de 8x8
+añadir panel número 1 en el pin CS P16 de 8 módulos de 8x8
 ```
 
 Todo lo demás es igual.
@@ -113,7 +113,7 @@ Con `mostrar texto ... desplazado X` colocas el texto tú mismo. X = 0 es el bor
 | Bloque | Qué hace |
 |---|---|
 | iniciar paneles DIN CLK | Configura el SPI. Va una sola vez, al principio. |
-| añadir panel con CS de N módulos | Añade un panel con su pin CS y su número de módulos de 8x8. |
+| añadir panel número N en el pin CS de M módulos | Da un número al panel que está en ese pin CS e indica cuántos módulos de 8x8 tiene. Ese número es el que se usa en los demás bloques. |
 | brillo | De 0 a 15. Afecta a todos los paneles. |
 | orientación | Espejos para corregir cómo sale el texto (ver abajo). |
 | mostrar texto en panel desplazado | Dibuja un texto en una posición concreta. |

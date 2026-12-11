@@ -17,6 +17,7 @@ namespace paneles {
     let buffers: number[][] = []     // imagen de cada panel
     let posiciones: number[] = []    // posición del texto de cada panel (para el scroll)
     let modulosPanel: number[] = []  // cuántos módulos de 8x8 tiene cada panel (4 = 32x8, 8 = 64x8)
+    let numerosPanel: number[] = []  // número que el usuario ha dado a cada panel
 
     // Fuente 5x7. Cada carácter son 5 columnas (10 cifras hexadecimales).
     // Empieza en el espacio (código 32) y acaba en la ~ (código 126).
@@ -171,6 +172,16 @@ namespace paneles {
         }
     }
 
+    // Devuelve la posición interna del panel con ese número, o -1 si no existe
+    function buscarPanel(numero: number): number {
+        for (let i = 0; i < numerosPanel.length; i++) {
+            if (numerosPanel[i] == numero) {
+                return i
+            }
+        }
+        return -1
+    }
+
     // Borra la imagen de un panel (solo en memoria)
     function borrarBuffer(panel: number) {
         for (let x = 0; x < modulosPanel[panel] * 8; x++) {
@@ -189,29 +200,41 @@ namespace paneles {
         buffers = []
         posiciones = []
         modulosPanel = []
+        numerosPanel = []
     }
 
-    //% block="añadir panel con CS %cs de %modulos módulos de 8x8"
+    //% block="añadir panel número %numero en el pin CS %cs de %modulos módulos de 8x8"
+    //% numero.min=1 numero.defl=1
     //% cs.defl=DigitalPin.P16
     //% modulos.min=1 modulos.defl=4
     //% weight=90
-    export function anadirPanel(cs: DigitalPin, modulos: number) {
+    export function anadirPanel(numero: number, cs: DigitalPin, modulos: number) {
         let columnasTotal = modulos * 8   // 4 módulos = 32 columnas, 8 módulos = 64 columnas
-        pinesCS.push(cs)
-        modulosPanel.push(modulos)
+        // Si ya existe un panel con ese número se reutiliza; si no, se crea uno nuevo
+        let p = buscarPanel(numero)
+        if (p < 0) {
+            numerosPanel.push(numero)
+            pinesCS.push(cs)
+            modulosPanel.push(modulos)
+            buffers.push([])
+            posiciones.push(0)
+            p = numerosPanel.length - 1
+        }
+        pinesCS[p] = cs
+        modulosPanel[p] = modulos
         let columnas: number[] = []
         for (let x = 0; x < columnasTotal; x++) {
             columnas.push(0)
         }
-        buffers.push(columnas)
-        posiciones.push(columnasTotal)   // el texto empieza fuera, por la derecha
+        buffers[p] = columnas
+        posiciones[p] = columnasTotal   // el texto empieza fuera, por la derecha
         pins.digitalWritePin(cs, 1)
         ordenATodos(cs, modulos, 0x0F, 0)   // modo test apagado
         ordenATodos(cs, modulos, 0x09, 0)   // sin decodificación
         ordenATodos(cs, modulos, 0x0B, 7)   // usar las 8 filas
         ordenATodos(cs, modulos, 0x0A, 3)   // brillo
         ordenATodos(cs, modulos, 0x0C, 1)   // encendido
-        enviarPanel(pinesCS.length - 1)
+        enviarPanel(p)
     }
 
     //% block="brillo %nivel (0 a 15)"
@@ -236,7 +259,10 @@ namespace paneles {
     //% desplazamiento.defl=0
     //% weight=60
     export function mostrarTexto(texto: string, panel: number, desplazamiento: number) {
-        let p = panel - 1
+        let p = buscarPanel(panel)
+        if (p < 0) {
+            return   // ese número de panel no existe
+        }
         borrarBuffer(p)
         for (let i = 0; i < texto.length; i++) {
             let codigo = texto.charCodeAt(i)
@@ -258,7 +284,10 @@ namespace paneles {
     //% panel.min=1 panel.defl=1
     //% weight=55
     export function desplazarTexto(texto: string, panel: number) {
-        let p = panel - 1
+        let p = buscarPanel(panel)
+        if (p < 0) {
+            return   // ese número de panel no existe
+        }
         // Dibuja el texto en su posición actual
         mostrarTexto(texto, panel, posiciones[p])
         // Lo mueve una columna a la izquierda
@@ -279,7 +308,11 @@ namespace paneles {
     //% panel.min=1 panel.defl=1
     //% weight=40
     export function borrar(panel: number) {
-        borrarBuffer(panel - 1)
-        enviarPanel(panel - 1)
+        let p = buscarPanel(panel)
+        if (p < 0) {
+            return   // ese número de panel no existe
+        }
+        borrarBuffer(p)
+        enviarPanel(p)
     }
 }
