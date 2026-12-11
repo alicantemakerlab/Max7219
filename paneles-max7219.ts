@@ -1,13 +1,12 @@
-// Extensión para varios paneles MAX7219 de 32x8 (4 módulos de 8x8 cada uno).
+// Extensión para varios paneles MAX7219 (cada panel son varios módulos de 8x8 en cadena).
+// Tú eliges cuántos módulos tiene cada panel: 4 = 32x8, 8 = 64x8, etc.
 // Todos comparten DIN y CLK. Cada panel tiene su propio pin CS.
-// Cada panel guarda su imagen en una lista de 32 columnas (buffer).
+// Cada panel guarda su imagen en una lista de columnas (buffer): 8 por cada módulo.
 // Cada columna del buffer es un número de 8 bits: el bit 0 es la fila de arriba.
 
 //% weight=100 color=#2E7D32 icon="\uf26c" block="Paneles"
 namespace paneles {
 
-    const COLUMNAS = 32       // columnas de un panel
-    const MODULOS = 4         // módulos de 8x8 por panel
 
     // Si el texto sale al revés, se cambian estas dos con el bloque "orientación"
     let invertirX = false     // espeja el panel de izquierda a derecha
@@ -17,6 +16,7 @@ namespace paneles {
     let pinesCS: DigitalPin[] = []   // pin CS de cada panel
     let buffers: number[][] = []     // imagen de cada panel
     let posiciones: number[] = []    // posición del texto de cada panel (para el scroll)
+    let modulosPanel: number[] = []  // cuántos módulos de 8x8 tiene cada panel (4 = 32x8, 8 = 64x8)
 
     // Fuente 5x7. Cada carácter son 5 columnas (10 cifras hexadecimales).
     // Empieza en el espacio (código 32) y acaba en la ~ (código 126).
@@ -124,21 +124,23 @@ namespace paneles {
         pins.spiWrite(dato2)
     }
 
-    // Envía la misma orden a los 4 módulos de un panel
-    function ordenATodos(cs: DigitalPin, registro: number, valor: number) {
+    // Envía la misma orden a todos los módulos de un panel
+    function ordenATodos(cs: DigitalPin, modulos: number, registro: number, valor: number) {
         pins.digitalWritePin(cs, 0)
-        for (let m = 0; m < MODULOS; m++) {
+        for (let m = 0; m < modulos; m++) {
             escribir(registro, valor)
         }
         pins.digitalWritePin(cs, 1)
     }
 
-    // Manda la imagen de un panel a sus 4 módulos.
+    // Manda la imagen de un panel a todos sus módulos.
     // En estos módulos cada registro (1 a 8) es una FILA del módulo,
     // y cada bit de ese registro es una columna (el bit 0 es la de la izquierda).
     // El registro 1 es la fila de abajo y el 8 la de arriba.
     function enviarPanel(panel: number) {
         let cs = pinesCS[panel]
+        let modulos = modulosPanel[panel]
+        let columnas = modulos * 8
         for (let r = 0; r < 8; r++) {
             // Fila del texto que corresponde a este registro (el bit 0 del buffer es la fila de arriba)
             let fila = 7 - r
@@ -147,7 +149,7 @@ namespace paneles {
             }
             pins.digitalWritePin(cs, 0)
             // El primer dato enviado llega al último módulo de la cadena
-            for (let m = MODULOS - 1; m >= 0; m--) {
+            for (let m = modulos - 1; m >= 0; m--) {
                 let dato = 0
                 for (let j = 0; j < 8; j++) {
                     // Columna del panel que corresponde al bit j de este módulo
@@ -156,7 +158,7 @@ namespace paneles {
                         x = m * 8 + (7 - j)   // columnas del módulo al revés
                     }
                     if (invertirX) {
-                        x = COLUMNAS - 1 - x  // todo el panel al revés
+                        x = columnas - 1 - x  // todo el panel al revés
                     }
                     // Si el punto está encendido en el buffer, enciende el bit j
                     if ((buffers[panel][x] >> fila) & 1) {
@@ -171,7 +173,7 @@ namespace paneles {
 
     // Borra la imagen de un panel (solo en memoria)
     function borrarBuffer(panel: number) {
-        for (let x = 0; x < COLUMNAS; x++) {
+        for (let x = 0; x < modulosPanel[panel] * 8; x++) {
             buffers[panel][x] = 0
         }
     }
@@ -186,25 +188,29 @@ namespace paneles {
         pinesCS = []
         buffers = []
         posiciones = []
+        modulosPanel = []
     }
 
-    //% block="añadir panel con CS %cs"
+    //% block="añadir panel con CS %cs de %modulos módulos de 8x8"
     //% cs.defl=DigitalPin.P16
+    //% modulos.min=1 modulos.defl=4
     //% weight=90
-    export function anadirPanel(cs: DigitalPin) {
+    export function anadirPanel(cs: DigitalPin, modulos: number) {
+        let columnasTotal = modulos * 8   // 4 módulos = 32 columnas, 8 módulos = 64 columnas
         pinesCS.push(cs)
+        modulosPanel.push(modulos)
         let columnas: number[] = []
-        for (let x = 0; x < COLUMNAS; x++) {
+        for (let x = 0; x < columnasTotal; x++) {
             columnas.push(0)
         }
         buffers.push(columnas)
-        posiciones.push(COLUMNAS)   // el texto empieza fuera, por la derecha
+        posiciones.push(columnasTotal)   // el texto empieza fuera, por la derecha
         pins.digitalWritePin(cs, 1)
-        ordenATodos(cs, 0x0F, 0)   // modo test apagado
-        ordenATodos(cs, 0x09, 0)   // sin decodificación
-        ordenATodos(cs, 0x0B, 7)   // usar las 8 columnas
-        ordenATodos(cs, 0x0A, 3)   // brillo
-        ordenATodos(cs, 0x0C, 1)   // encendido
+        ordenATodos(cs, modulos, 0x0F, 0)   // modo test apagado
+        ordenATodos(cs, modulos, 0x09, 0)   // sin decodificación
+        ordenATodos(cs, modulos, 0x0B, 7)   // usar las 8 filas
+        ordenATodos(cs, modulos, 0x0A, 3)   // brillo
+        ordenATodos(cs, modulos, 0x0C, 1)   // encendido
         enviarPanel(pinesCS.length - 1)
     }
 
@@ -213,7 +219,7 @@ namespace paneles {
     //% weight=80
     export function brillo(nivel: number) {
         for (let p = 0; p < pinesCS.length; p++) {
-            ordenATodos(pinesCS[p], 0x0A, nivel)
+            ordenATodos(pinesCS[p], modulosPanel[p], 0x0A, nivel)
         }
     }
 
@@ -226,7 +232,7 @@ namespace paneles {
     }
 
     //% block="mostrar texto %texto en panel %panel desplazado %desplazamiento"
-    //% panel.min=1 panel.max=3 panel.defl=1
+    //% panel.min=1 panel.defl=1
     //% desplazamiento.defl=0
     //% weight=60
     export function mostrarTexto(texto: string, panel: number, desplazamiento: number) {
@@ -240,7 +246,7 @@ namespace paneles {
             // Cada letra ocupa 5 columnas y deja 1 en blanco (6 en total)
             for (let c = 0; c < 5; c++) {
                 let x = desplazamiento + i * 6 + c
-                if (x >= 0 && x < COLUMNAS) {
+                if (x >= 0 && x < modulosPanel[p] * 8) {
                     buffers[p][x] = FUENTE.getUint8((codigo - 32) * 5 + c)
                 }
             }
@@ -249,7 +255,7 @@ namespace paneles {
     }
 
     //% block="desplazar texto %texto en panel %panel"
-    //% panel.min=1 panel.max=3 panel.defl=1
+    //% panel.min=1 panel.defl=1
     //% weight=55
     export function desplazarTexto(texto: string, panel: number) {
         let p = panel - 1
@@ -259,7 +265,7 @@ namespace paneles {
         posiciones[p] = posiciones[p] - 1
         // Si ya ha salido entero por la izquierda, vuelve a empezar por la derecha
         if (posiciones[p] < 0 - anchoTexto(texto)) {
-            posiciones[p] = COLUMNAS
+            posiciones[p] = modulosPanel[p] * 8
         }
     }
 
@@ -270,7 +276,7 @@ namespace paneles {
     }
 
     //% block="borrar panel %panel"
-    //% panel.min=1 panel.max=3 panel.defl=1
+    //% panel.min=1 panel.defl=1
     //% weight=40
     export function borrar(panel: number) {
         borrarBuffer(panel - 1)
