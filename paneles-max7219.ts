@@ -15,6 +15,7 @@ namespace paneles {
 
     let pinesCS: DigitalPin[] = []   // pin CS de cada panel
     let buffers: number[][] = []     // imagen de cada panel
+    let posiciones: number[] = []    // posición del texto de cada panel (para el scroll)
 
     // Fuente 5x7. Cada carácter son 5 columnas (10 cifras hexadecimales).
     // Empieza en el espacio (código 32) y acaba en la ~ (código 126).
@@ -180,6 +181,7 @@ namespace paneles {
         pins.spiFrequency(1000000)
         pinesCS = []
         buffers = []
+        posiciones = []
     }
 
     //% block="añadir panel con CS %cs"
@@ -192,6 +194,7 @@ namespace paneles {
             columnas.push(0)
         }
         buffers.push(columnas)
+        posiciones.push(COLUMNAS)   // el texto empieza fuera, por la derecha
         pins.digitalWritePin(cs, 1)
         ordenATodos(cs, 0x0F, 0)   // modo test apagado
         ordenATodos(cs, 0x09, 0)   // sin decodificación
@@ -238,6 +241,21 @@ namespace paneles {
             }
         }
         enviarPanel(p)
+    }
+
+    //% block="desplazar texto %texto en panel %panel"
+    //% panel.min=1 panel.max=3 panel.defl=1
+    //% weight=55
+    export function desplazarTexto(texto: string, panel: number) {
+        let p = panel - 1
+        // Dibuja el texto en su posición actual
+        mostrarTexto(texto, panel, posiciones[p])
+        // Lo mueve una columna a la izquierda
+        posiciones[p] = posiciones[p] - 1
+        // Si ya ha salido entero por la izquierda, vuelve a empezar por la derecha
+        if (posiciones[p] < 0 - anchoTexto(texto)) {
+            posiciones[p] = COLUMNAS
+        }
     }
 
     //% block="ancho del texto %texto"
