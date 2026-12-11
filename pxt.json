@@ -1,0 +1,14 @@
+{
+    "name": "paneles-max7219",
+    "version": "0.0.1",
+    "description": "Varios paneles MAX7219 de 32x8 con CS independiente",
+    "dependencies": {
+        "core": "*",
+        "microbit": "*"
+    },
+    "files": [
+        "README.md",
+        "paneles-max7219.ts"
+    ],
+    "public": true
+}
