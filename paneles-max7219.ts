@@ -1,7 +1,7 @@
 // Extensión para varios paneles MAX7219 de 32x8 (4 módulos de 8x8 cada uno).
 // Todos comparten DIN y CLK. Cada panel tiene su propio pin CS.
 // Cada panel guarda su imagen en una lista de 32 columnas (buffer).
-// Cada columna es un número de 8 bits: el bit 0 es la fila de arriba.
+// Cada columna del buffer es un número de 8 bits: el bit 0 es la fila de arriba.
 
 //% weight=100 color=#2E7D32 icon="\uf26c" block="Paneles"
 namespace paneles {
@@ -133,35 +133,35 @@ namespace paneles {
         pins.digitalWritePin(cs, 1)
     }
 
-    // Da la vuelta a los 8 bits de un número (arriba pasa a abajo)
-    function darVuelta(n: number): number {
-        let resultado = 0
-        for (let i = 0; i < 8; i++) {
-            if (n & (1 << i)) {
-                resultado = resultado | (1 << (7 - i))
-            }
-        }
-        return resultado
-    }
-
-    // Manda la imagen de un panel a sus 4 módulos
+    // Manda la imagen de un panel a sus 4 módulos.
+    // En estos módulos cada registro (1 a 8) es una FILA del módulo,
+    // y cada bit de ese registro es una columna (el bit 0 es la de la izquierda).
+    // El registro 1 es la fila de abajo y el 8 la de arriba.
     function enviarPanel(panel: number) {
         let cs = pinesCS[panel]
-        // Un registro (1 a 8) es una columna dentro del módulo
         for (let r = 0; r < 8; r++) {
+            // Fila del texto que corresponde a este registro (el bit 0 del buffer es la fila de arriba)
+            let fila = 7 - r
+            if (invertirY) {
+                fila = r
+            }
             pins.digitalWritePin(cs, 0)
             // El primer dato enviado llega al último módulo de la cadena
             for (let m = MODULOS - 1; m >= 0; m--) {
-                let x = m * 8 + r
-                if (invertirModulo) {
-                    x = m * 8 + (7 - r)   // columnas del módulo al revés
-                }
-                if (invertirX) {
-                    x = COLUMNAS - 1 - x
-                }
-                let dato = buffers[panel][x]
-                if (invertirY) {
-                    dato = darVuelta(dato)
+                let dato = 0
+                for (let j = 0; j < 8; j++) {
+                    // Columna del panel que corresponde al bit j de este módulo
+                    let x = m * 8 + j
+                    if (invertirModulo) {
+                        x = m * 8 + (7 - j)   // columnas del módulo al revés
+                    }
+                    if (invertirX) {
+                        x = COLUMNAS - 1 - x  // todo el panel al revés
+                    }
+                    // Si el punto está encendido en el buffer, enciende el bit j
+                    if ((buffers[panel][x] >> fila) & 1) {
+                        dato = dato | (1 << j)
+                    }
                 }
                 escribir(r + 1, dato)
             }
@@ -181,7 +181,7 @@ namespace paneles {
     //% weight=100
     export function iniciar(din: DigitalPin, clk: DigitalPin) {
         pins.spiPins(din, DigitalPin.P14, clk)
-        pins.spiFormat(8, 0)
+        pins.spiFormat(8, 3)
         pins.spiFrequency(1000000)
         pinesCS = []
         buffers = []
