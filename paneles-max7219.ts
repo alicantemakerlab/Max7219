@@ -12,6 +12,7 @@ namespace paneles {
     // Si el texto sale al revés, se cambian estas dos con el bloque "orientación"
     let invertirX = false     // espeja el panel de izquierda a derecha
     let invertirY = false     // espeja el panel de arriba a abajo
+    let invertirModulo = false  // espeja las 8 columnas dentro de cada módulo de 8x8
 
     let pinesCS: DigitalPin[] = []   // pin CS de cada panel
     let buffers: number[][] = []     // imagen de cada panel
@@ -152,6 +153,9 @@ namespace paneles {
             // El primer dato enviado llega al último módulo de la cadena
             for (let m = MODULOS - 1; m >= 0; m--) {
                 let x = m * 8 + r
+                if (invertirModulo) {
+                    x = m * 8 + (7 - r)   // columnas del módulo al revés
+                }
                 if (invertirX) {
                     x = COLUMNAS - 1 - x
                 }
@@ -213,11 +217,12 @@ namespace paneles {
         }
     }
 
-    //% block="orientación espejo horizontal %x espejo vertical %y"
+    //% block="orientación espejo horizontal %x espejo vertical %y espejo dentro de cada módulo %modulo"
     //% weight=70
-    export function orientacion(x: boolean, y: boolean) {
+    export function orientacion(x: boolean, y: boolean, modulo: boolean) {
         invertirX = x
         invertirY = y
+        invertirModulo = modulo
     }
 
     //% block="mostrar texto %texto en panel %panel desplazado %desplazamiento"
